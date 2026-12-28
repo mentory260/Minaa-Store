@@ -1,0 +1,487 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isRole(role) {
+      return role in ['shop', 'rep', 'distributor'];
+    }
+
+    function isCounterpartyKind(kind) {
+      return kind in [
+        'customer',
+        'supplier',
+        'independent_rep',
+        'company_rep',
+        'warehouse',
+        'vehicle_owner',
+        'landlord',
+        'utility'
+      ];
+    }
+
+    function isStatus(status) {
+      return status in ['paid', 'partial', 'unpaid'];
+    }
+
+    function isObligationCategory(category) {
+      return category in [
+        'rent',
+        'electricity',
+        'water',
+        'taxes',
+        'vehicle_lease',
+        'vehicle_owner_share',
+        'fuel',
+        'maintenance',
+        'insurance',
+        'salaries',
+        'internet',
+        'customs',
+        'other'
+      ];
+    }
+
+    function isValidAmount(n) {
+      return (n is int || n is float) && n >= 0 && n <= 1000000000;
+    }
+
+    function isPositiveAmount(n) {
+      return (n is int || n is float) && n > 0 && n <= 1000000000;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'phone', 'defaultRole', 'currency', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'phone', 'defaultRole', 'currency', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.phone is string && data.phone.size() <= 30
+        && isRole(data.defaultRole)
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicEntity(data) {
+      return data.keys().hasAll([
+          'ownerId', 'platformCode', 'businessName', 'entityType', 'repMode', 'parentEntityCode', 'city', 'isListed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'platformCode', 'businessName', 'entityType', 'repMode', 'parentEntityCode', 'city', 'isListed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.platformCode is string && data.platformCode.size() >= 5 && data.platformCode.size() <= 16
+        && data.platformCode.matches('^[A-Z]{2}-[0-9]{4,6}$')
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100
+        && isRole(data.entityType)
+        && data.repMode in ['independent', 'company_rep', 'none']
+        && data.parentEntityCode is string && data.parentEntityCode.size() <= 16
+        && data.city is string && data.city.size() <= 60
+        && data.isListed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounterparty(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'name', 'kind', 'phone', 'linkedEntityCode', 'linkedEntityUid', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'name', 'kind', 'phone', 'linkedEntityCode', 'linkedEntityUid', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isRole(data.role)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isCounterpartyKind(data.kind)
+        && data.phone is string && data.phone.size() <= 30
+        && data.linkedEntityCode is string && data.linkedEntityCode.size() <= 16
+        && data.linkedEntityUid is string && data.linkedEntityUid.size() <= 128
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'txType', 'counterpartyId', 'counterpartyName', 'counterpartyKind',
+          'linkedEntityCode', 'sharedTxId', 'itemSummary', 'quantity', 'unitPrice', 'costTotal',
+          'totalAmount', 'paidAmount', 'remainingAmount', 'status', 'dueDate', 'txDate', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'txType', 'counterpartyId', 'counterpartyName', 'counterpartyKind',
+          'linkedEntityCode', 'sharedTxId', 'itemSummary', 'quantity', 'unitPrice', 'costTotal',
+          'totalAmount', 'paidAmount', 'remainingAmount', 'status', 'dueDate', 'txDate', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isRole(data.role)
+        && data.txType in ['sale', 'purchase', 'debt_receivable', 'debt_payable']
+        && data.counterpartyId is string && data.counterpartyId.size() <= 128
+        && data.counterpartyName is string && data.counterpartyName.size() >= 1 && data.counterpartyName.size() <= 100
+        && isCounterpartyKind(data.counterpartyKind)
+        && data.linkedEntityCode is string && data.linkedEntityCode.size() <= 16
+        && data.sharedTxId is string && data.sharedTxId.size() <= 128
+        && data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 200
+        && isValidAmount(data.quantity)
+        && isValidAmount(data.unitPrice)
+        && isValidAmount(data.costTotal)
+        && isValidAmount(data.totalAmount)
+        && isValidAmount(data.paidAmount)
+        && isValidAmount(data.remainingAmount)
+        && data.paidAmount <= data.totalAmount
+        && data.remainingAmount <= data.totalAmount
+        && isStatus(data.status)
+        && data.dueDate is string && data.dueDate.size() <= 20
+        && data.txDate is string && data.txDate.size() >= 8 && data.txDate.size() <= 20
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidObligation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'category', 'title', 'payeeName', 'totalAmount', 'paidAmount',
+          'status', 'dueDate', 'isRecurring', 'periodMonth', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'category', 'title', 'payeeName', 'totalAmount', 'paidAmount',
+          'status', 'dueDate', 'isRecurring', 'periodMonth', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isRole(data.role)
+        && isObligationCategory(data.category)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.payeeName is string && data.payeeName.size() <= 100
+        && isValidAmount(data.totalAmount)
+        && isValidAmount(data.paidAmount)
+        && data.paidAmount <= data.totalAmount
+        && isStatus(data.status)
+        && data.dueDate is string && data.dueDate.size() <= 20
+        && data.isRecurring is bool
+        && data.periodMonth is string && data.periodMonth.size() <= 10
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'name', 'sku', 'unit', 'costPrice', 'salePrice', 'stockQty', 'minStockAlert', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'name', 'sku', 'unit', 'costPrice', 'salePrice', 'stockQty', 'minStockAlert', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isRole(data.role)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.sku is string && data.sku.size() <= 40
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && isValidAmount(data.costPrice)
+        && isValidAmount(data.salePrice)
+        && isValidAmount(data.stockQty)
+        && isValidAmount(data.minStockAlert)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'role', 'refType', 'refId', 'refTitle', 'amount', 'method', 'paymentDate', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'role', 'refType', 'refId', 'refTitle', 'amount', 'method', 'paymentDate', 'note', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isRole(data.role)
+        && data.refType in ['transaction', 'obligation']
+        && isValidId(data.refId)
+        && data.refTitle is string && data.refTitle.size() >= 1 && data.refTitle.size() <= 120
+        && isPositiveAmount(data.amount)
+        && data.method in ['cash', 'transfer', 'card', 'check']
+        && data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 20
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSharedTx(data) {
+      return data.keys().hasAll([
+          'ownerId', 'senderUid', 'senderName', 'senderCode', 'senderRole',
+          'receiverUid', 'receiverName', 'receiverCode', 'receiverRole',
+          'txType', 'itemSummary', 'totalAmount', 'paidAmount', 'remainingAmount',
+          'status', 'dueDate', 'senderNote', 'receiverNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'senderUid', 'senderName', 'senderCode', 'senderRole',
+          'receiverUid', 'receiverName', 'receiverCode', 'receiverRole',
+          'txType', 'itemSummary', 'totalAmount', 'paidAmount', 'remainingAmount',
+          'status', 'dueDate', 'senderNote', 'receiverNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.senderUid)
+        && data.ownerId == data.senderUid
+        && isValidId(data.receiverUid)
+        && data.senderUid != data.receiverUid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.senderCode is string && data.senderCode.size() >= 5 && data.senderCode.size() <= 16
+        && isRole(data.senderRole)
+        && data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 100
+        && data.receiverCode is string && data.receiverCode.size() >= 5 && data.receiverCode.size() <= 16
+        && isRole(data.receiverRole)
+        && data.txType in ['sale', 'purchase', 'stock_dispatch']
+        && data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 200
+        && isPositiveAmount(data.totalAmount)
+        && isValidAmount(data.paidAmount)
+        && isValidAmount(data.remainingAmount)
+        && data.paidAmount <= data.totalAmount
+        && data.remainingAmount <= data.totalAmount
+        && data.status in ['pending', 'confirmed', 'disputed', 'settled', 'cancelled']
+        && data.dueDate is string && data.dueDate.size() <= 20
+        && data.senderNote is string && data.senderNote.size() <= 300
+        && data.receiverNote is string && data.receiverNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Private User Profile (PII strictly isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'defaultRole', 'currency', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Public Non-PII Business Directory
+    match /publicEntities/{entityId} {
+      allow get: if isSignedIn() && isValidId(entityId) && (existing().isListed == true || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isListed == true || existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(entityId)
+        && isValidPublicEntity(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(entityId)
+        && existing().ownerId == request.auth.uid
+        && isValidPublicEntity(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().platformCode == existing().platformCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'entityType', 'repMode', 'parentEntityCode', 'city', 'isListed', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(entityId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Private Counterparties
+    match /counterparties/{counterpartyId} {
+      allow get: if isSignedIn() && isValidId(counterpartyId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(counterpartyId)
+        && isValidCounterparty(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(counterpartyId)
+        && existing().ownerId == request.auth.uid
+        && isValidCounterparty(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'phone', 'linkedEntityCode', 'linkedEntityUid', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(counterpartyId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Private Transactions Ledger
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(txId)
+        && existing().ownerId == request.auth.uid
+        && isValidTransaction(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingAmount', 'status', 'notes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'txType', 'counterpartyId', 'counterpartyName', 'counterpartyKind', 'linkedEntityCode',
+            'sharedTxId', 'itemSummary', 'quantity', 'unitPrice', 'costTotal', 'totalAmount',
+            'paidAmount', 'remainingAmount', 'status', 'dueDate', 'txDate', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(txId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Private Obligations & Operating Expenses
+    match /obligations/{obligationId} {
+      allow get: if isSignedIn() && isValidId(obligationId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(obligationId)
+        && isValidObligation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(obligationId)
+        && existing().ownerId == request.auth.uid
+        && isValidObligation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'status', 'notes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'title', 'payeeName', 'totalAmount', 'paidAmount', 'status',
+            'dueDate', 'isRecurring', 'periodMonth', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(obligationId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. Private Product Catalog & Inventory
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && existing().ownerId == request.auth.uid
+        && isValidProduct(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'unit', 'costPrice', 'salePrice', 'stockQty', 'minStockAlert', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(productId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. Immutable Payment Receipts Log
+    match /ledgerPayments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(paymentId)
+        && isValidLedgerPayment(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(paymentId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 8. Shared Cross-Entity Transactions (Shop <-> Rep <-> Distributor)
+    match /sharedTransactions/{sharedId} {
+      allow get: if isSignedIn() && isValidId(sharedId) && (
+        existing().senderUid == request.auth.uid || existing().receiverUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        existing().senderUid == request.auth.uid || existing().receiverUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(sharedId)
+        && isValidSharedTx(incoming())
+        && incoming().senderUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(sharedId)
+        && isValidSharedTx(incoming())
+        && existing().status != 'settled'
+        && existing().status != 'cancelled'
+        && incoming().ownerId == existing().ownerId
+        && incoming().senderUid == existing().senderUid
+        && incoming().receiverUid == existing().receiverUid
+        && incoming().senderCode == existing().senderCode
+        && incoming().receiverCode == existing().receiverCode
+        && incoming().senderRole == existing().senderRole
+        && incoming().receiverRole == existing().receiverRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().receiverUid == request.auth.uid
+            && incoming().status in ['confirmed', 'disputed']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'receiverNote', 'updatedAt'])) ||
+          (existing().senderUid == request.auth.uid
+            && (
+              (existing().status == 'pending' && incoming().status == 'cancelled'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'senderNote', 'updatedAt'])) ||
+              (incoming().paidAmount >= existing().paidAmount
+                && incoming().status in ['confirmed', 'settled']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingAmount', 'status', 'senderNote', 'updatedAt']))
+            ))
+        );
+      allow delete: if false;
+    }
+  }
+}

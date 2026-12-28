@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing isolated PII and platform preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "defaultRole": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "defaultRole", "currency", "createdAt", "updatedAt"]
+    },
+    "PublicEntity": {
+      "title": "PublicEntity",
+      "description": "Public non-PII business directory entry enabling shops, reps, and distributors to link transactions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platformCode": { "type": "string", "minLength": 5, "maxLength": 16, "pattern": "^[A-Z]{2}-[0-9]{4,6}$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "entityType": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "repMode": { "type": "string", "enum": ["independent", "company_rep", "none"] },
+        "parentEntityCode": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "isListed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "platformCode", "businessName", "entityType", "repMode", "parentEntityCode", "city", "isListed", "createdAt", "updatedAt"]
+    },
+    "Counterparty": {
+      "title": "Counterparty",
+      "description": "Private customer, supplier, driver, warehouse, vehicle owner, or landlord contact.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "kind": { "type": "string", "enum": ["customer", "supplier", "independent_rep", "company_rep", "warehouse", "vehicle_owner", "landlord", "utility"] },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "linkedEntityCode": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "linkedEntityUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "name", "kind", "phone", "linkedEntityCode", "linkedEntityUid", "notes", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Private sale, purchase, customer receivable debt, or supplier payable debt entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "txType": { "type": "string", "enum": ["sale", "purchase", "debt_receivable", "debt_payable"] },
+        "counterpartyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "counterpartyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "counterpartyKind": { "type": "string", "enum": ["customer", "supplier", "independent_rep", "company_rep", "warehouse", "vehicle_owner", "landlord", "utility"] },
+        "linkedEntityCode": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "sharedTxId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "itemSummary": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "costTotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "partial", "unpaid"] },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "txDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "txType", "counterpartyId", "counterpartyName", "counterpartyKind", "linkedEntityCode", "sharedTxId", "itemSummary", "quantity", "unitPrice", "costTotal", "totalAmount", "paidAmount", "remainingAmount", "status", "dueDate", "txDate", "notes", "createdAt", "updatedAt"]
+    },
+    "Obligation": {
+      "title": "Obligation",
+      "description": "Operating expense and recurring financial obligation such as rent, water, electricity, taxes, vehicle lease or owner share.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "category": { "type": "string", "enum": ["rent", "electricity", "water", "taxes", "vehicle_lease", "vehicle_owner_share", "fuel", "maintenance", "insurance", "salaries", "internet", "customs", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "payeeName": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["paid", "partial", "unpaid"] },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "isRecurring": { "type": "boolean" },
+        "periodMonth": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "category", "title", "payeeName", "totalAmount", "paidAmount", "status", "dueDate", "isRecurring", "periodMonth", "notes", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Lightweight inventory item with cost price, selling price, and stock level.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sku": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "costPrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "stockQty": { "type": "number" },
+        "minStockAlert": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "name", "sku", "unit", "costPrice", "salePrice", "stockQty", "minStockAlert", "createdAt", "updatedAt"]
+    },
+    "LedgerPayment": {
+      "title": "LedgerPayment",
+      "description": "Immutable receipt or settlement entry linked to a transaction or obligation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "refType": { "type": "string", "enum": ["transaction", "obligation"] },
+        "refId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "refTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["cash", "transfer", "card", "check"] },
+        "paymentDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "note": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "refType", "refId", "refTitle", "amount", "method", "paymentDate", "note", "createdAt"]
+    },
+    "SharedTransaction": {
+      "title": "SharedTransaction",
+      "description": "Cross-entity linked transaction shared between a registered sender and receiver on the platform.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderCode": { "type": "string", "minLength": 5, "maxLength": 16 },
+        "senderRole": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "receiverUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "receiverCode": { "type": "string", "minLength": 5, "maxLength": 16 },
+        "receiverRole": { "type": "string", "enum": ["shop", "rep", "distributor"] },
+        "txType": { "type": "string", "enum": ["sale", "purchase", "stock_dispatch"] },
+        "itemSummary": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "disputed", "settled", "cancelled"] },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "senderNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "receiverNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "senderUid", "senderName", "senderCode", "senderRole", "receiverUid", "receiverName", "receiverCode", "receiverRole", "txType", "itemSummary", "totalAmount", "paidAmount", "remainingAmount", "status", "dueDate", "senderNote", "receiverNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile containing isolated PII."
+    },
+    "/publicEntities/{entityId}": {
+      "schema": { "$ref": "#/entities/PublicEntity" },
+      "description": "Public non-PII directory of businesses opt-in listed on the platform."
+    },
+    "/counterparties/{counterpartyId}": {
+      "schema": { "$ref": "#/entities/Counterparty" },
+      "description": "Owner-scoped private directory of customers, suppliers, drivers, landlords, and utilities."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Owner-scoped private sales, purchases, receivables, and payables ledger."
+    },
+    "/obligations/{obligationId}": {
+      "schema": { "$ref": "#/entities/Obligation" },
+      "description": "Owner-scoped operating expenses and recurring obligations."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Owner-scoped quick product catalog and inventory stock."
+    },
+    "/ledgerPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/LedgerPayment" },
+      "description": "Owner-scoped immutable payment and receipt log entries."
+    },
+    "/sharedTransactions/{sharedId}": {
+      "schema": { "$ref": "#/entities/SharedTransaction" },
+      "description": "Shared cross-entity transactions visible strictly to senderUid and receiverUid."
+    }
+  }
+}
