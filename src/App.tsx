@@ -28,6 +28,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
 import { TransactionsView } from './components/TransactionsView';
 import { WorkspaceGate } from './components/WorkspaceGate';
+import { AccountUser, useAccountAuth } from './hooks/useAccountAuth';
 import { useCommerceStore } from './hooks/useCommerceStore';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { DEFAULT_IQD_PER_USD, isDualCurrency, sanitizeRate } from './lib/format';
@@ -64,6 +65,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; shortLabel: string; icon: Re
 
 function CommerceApp() {
   const store = useCommerceStore();
+  const accountAuth = useAccountAuth();
   const isOnline = useOnlineStatus();
 
   const [activeSessionRole, setActiveSessionRole] = useState<RoleType | null>(readSavedSessionRole);
@@ -112,7 +114,12 @@ function CommerceApp() {
     localStorage.setItem(SESSION_ROLE_KEY, role);
   };
 
+  const handleAccountAuthenticated = (user: AccountUser) => {
+    handleEnterWorkspace(user.role);
+  };
+
   const handleLogoutWorkspace = () => {
+    void accountAuth.logout();
     setActiveSessionRole(null);
     setActiveTab('overview');
     localStorage.removeItem(SESSION_ROLE_KEY);
@@ -167,6 +174,16 @@ function CommerceApp() {
         authLoading={store.authLoading}
         userDisplayName={store.profile.displayName}
         userEmail={store.profile.email}
+        whatsappConfigured={accountAuth.whatsappConfigured}
+        apiAvailable={accountAuth.apiAvailable}
+        accountLoading={accountAuth.loading}
+        accountError={accountAuth.error}
+        onClearAccountError={accountAuth.clearError}
+        onAccountLogin={accountAuth.login}
+        onAccountRequestOtp={accountAuth.requestOtp}
+        onAccountResendOtp={accountAuth.resendOtp}
+        onAccountVerifyOtp={accountAuth.verifyOtp}
+        onAccountAuthenticated={handleAccountAuthenticated}
         onSelectRole={handleEnterWorkspace}
         onToggleDark={() => setDarkMode((v) => !v)}
         onSignIn={store.signIn}
@@ -228,6 +245,17 @@ function CommerceApp() {
 
         {/* Bottom Account / Workspace Logout Footer */}
         <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          {accountAuth.accountUser && (
+            <div className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-0.5">
+              <div className="text-xs font-bold text-slate-900 dark:text-white truncate" dir="ltr">
+                @{accountAuth.accountUser.username}
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate tabular-nums" dir="ltr">
+                {accountAuth.accountUser.phone}
+              </div>
+            </div>
+          )}
+
           {!store.isCloudMode ? (
             <button
               type="button"
