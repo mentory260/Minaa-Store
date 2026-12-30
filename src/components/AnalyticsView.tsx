@@ -27,8 +27,6 @@ interface Props {
   iqdPerUsd: number;
   transactions: LedgerTransaction[];
   obligations: Obligation[];
-  allTransactions: LedgerTransaction[];
-  allObligations: Obligation[];
 }
 
 const CHART_COLORS = ['#0F766E', '#D97706', '#2563EB', '#DC2626', '#475569', '#059669', '#7C3AED'];
@@ -40,8 +38,6 @@ export const AnalyticsView: React.FC<Props> = ({
   iqdPerUsd,
   transactions,
   obligations,
-  allTransactions,
-  allObligations,
 }) => {
   const toDisp = (val: number) => convertCurrency(val, baseCurrency, displayCurrency, iqdPerUsd);
   const analysis = useMemo(() => {
@@ -119,17 +115,6 @@ export const AnalyticsView: React.FC<Props> = ({
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 5);
 
-    // Cross-program summary
-    const roleSummary = (['shop', 'rep', 'distributor'] as RoleType[]).map((r) => {
-      const rSales = allTransactions
-        .filter((t) => t.role === r && t.txType === 'sale')
-        .reduce((s, t) => s + t.totalAmount, 0);
-      const rOb = allObligations
-        .filter((o) => o.role === r)
-        .reduce((s, o) => s + o.totalAmount, 0);
-      return { role: ROLE_META[r].shortLabel, sales: toDisp(rSales), obligations: toDisp(rOb) };
-    });
-
     return {
       sales: toDisp(sales),
       grossProfit: toDisp(grossProfit),
@@ -145,9 +130,8 @@ export const AnalyticsView: React.FC<Props> = ({
       dueLater: toDisp(dueLater),
       topDebtors: topDebtors.map((d) => ({ ...d, amount: toDisp(d.amount) })),
       topCreditors: topCreditors.map((c) => ({ ...c, amount: toDisp(c.amount) })),
-      roleSummary,
     };
-  }, [transactions, obligations, allTransactions, allObligations, baseCurrency, displayCurrency, iqdPerUsd]);
+  }, [transactions, obligations, baseCurrency, displayCurrency, iqdPerUsd]);
 
   const hasData = transactions.length > 0 || obligations.length > 0;
 
@@ -327,35 +311,6 @@ export const AnalyticsView: React.FC<Props> = ({
                   ))}
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* All 3 Programs Comparison */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4">
-              ملخص موحد للأقسام الثلاثة في حسابك
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm tabular-nums">
-              {analysis.roleSummary.map((r) => (
-                <div
-                  key={r.role}
-                  className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 space-y-1.5"
-                >
-                  <div className="font-bold text-slate-900 dark:text-white">{r.role}</div>
-                  <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
-                    <span>المبيعات</span>
-                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                      {formatMoney(r.sales, displayCurrency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
-                    <span>المستحقات</span>
-                    <span className="font-mono font-semibold text-red-700 dark:text-red-400">
-                      {formatMoney(r.obligations, displayCurrency)}
-                    </span>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </>

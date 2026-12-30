@@ -14,6 +14,7 @@ import {
   ArrowLeftRight,
   WifiOff,
   LogIn,
+  LogOut,
   X,
 } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
@@ -26,6 +27,7 @@ import { OverviewView } from './components/OverviewView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
 import { TransactionsView } from './components/TransactionsView';
+import { WorkspaceGate } from './components/WorkspaceGate';
 import { useCommerceStore } from './hooks/useCommerceStore';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { DEFAULT_IQD_PER_USD, isDualCurrency, sanitizeRate } from './lib/format';
@@ -33,6 +35,16 @@ import { AppTab, DualCurrency, ROLE_META, RoleType } from './types';
 
 const RATE_STORAGE_KEY = 'mizan_exchange_rate_iqd';
 const DISPLAY_CURR_STORAGE_KEY = 'mizan_display_currency';
+const SESSION_ROLE_KEY = 'mizan_active_session_role_v1';
+
+function readSavedSessionRole(): RoleType | null {
+  if (typeof window === 'undefined') return null;
+  const saved = localStorage.getItem(SESSION_ROLE_KEY);
+  if (saved === 'shop' || saved === 'rep' || saved === 'distributor') {
+    return saved;
+  }
+  return null;
+}
 
 const ROLE_ICONS: Record<RoleType, React.FC<{ className?: string }>> = {
   shop: Store,
@@ -54,11 +66,13 @@ function CommerceApp() {
   const store = useCommerceStore();
   const isOnline = useOnlineStatus();
 
-  const [activeRole, setActiveRole] = useState<RoleType>('shop');
+  const [activeSessionRole, setActiveSessionRole] = useState<RoleType | null>(readSavedSessionRole);
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [openTxSignal, setOpenTxSignal] = useState(0);
   const [openObSignal, setOpenObSignal] = useState(0);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+
+  const activeRole: RoleType = activeSessionRole ?? 'shop';
 
   const [iqdPerUsd, setIqdPerUsd] = useState<number>(() => {
     if (typeof window === 'undefined') return DEFAULT_IQD_PER_USD;
@@ -92,11 +106,17 @@ function CommerceApp() {
     localStorage.setItem(DISPLAY_CURR_STORAGE_KEY, displayCurrency);
   }, [displayCurrency]);
 
-  useEffect(() => {
-    if (store.profile?.defaultRole) {
-      setActiveRole(store.profile.defaultRole);
-    }
-  }, [store.profile?.defaultRole]);
+  const handleEnterWorkspace = (role: RoleType) => {
+    setActiveSessionRole(role);
+    setActiveTab('overview');
+    localStorage.setItem(SESSION_ROLE_KEY, role);
+  };
+
+  const handleLogoutWorkspace = () => {
+    setActiveSessionRole(null);
+    setActiveTab('overview');
+    localStorage.removeItem(SESSION_ROLE_KEY);
+  };
 
   const roleTransactions = useMemo(
     () => store.transactions.filter((t) => t.role === activeRole),
@@ -136,6 +156,25 @@ function CommerceApp() {
     setOpenObSignal((n) => n + 1);
   };
 
+  const ActiveRoleIcon = ROLE_ICONS[activeRole];
+
+  if (activeSessionRole === null) {
+    return (
+      <WorkspaceGate
+        darkMode={darkMode}
+        isOnline={isOnline}
+        isCloudMode={store.isCloudMode}
+        authLoading={store.authLoading}
+        userDisplayName={store.profile.displayName}
+        userEmail={store.profile.email}
+        onSelectRole={handleEnterWorkspace}
+        onToggleDark={() => setDarkMode((v) => !v)}
+        onSignIn={store.signIn}
+        onSignOut={store.signOut}
+      />
+    );
+  }
+
   return (
     <div dir="rtl" className="min-h-screen bg-[#F7F8FA] dark:bg-[#0B1120] text-[#0F172A] dark:text-slate-100 flex">
       {/* Desktop Right-Hand RTL Sidebar */}
@@ -149,30 +188,19 @@ function CommerceApp() {
           </div>
         </div>
 
-        {/* 3-Program Switcher */}
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-1">
-          <div className="px-2 pb-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            اختر البرنامج
+        {/* Current Active Workspace Badge (single program only) */}
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-xl bg-[#0F766E]/10 dark:bg-teal-500/15 text-[#0F766E] dark:text-teal-300">
+            <ActiveRoleIcon className="w-4 h-4 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] font-medium text-[#0F766E]/80 dark:text-teal-300/80">
+                الواجهة الحالية
+              </div>
+              <div className="text-sm font-bold truncate">
+                {ROLE_META[activeRole].label}
+              </div>
+            </div>
           </div>
-          {(['shop', 'rep', 'distributor'] as RoleType[]).map((role) => {
-            const Icon = ROLE_ICONS[role];
-            const active = activeRole === role;
-            return (
-              <button
-                key={role}
-                type="button"
-                onClick={() => setActiveRole(role)}
-                className={`w-full flex items-center gap-2.5 min-h-[42px] px-3 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-[#0F766E] text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{ROLE_META[role].shortLabel}</span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Navigation Links */}
@@ -198,7 +226,7 @@ function CommerceApp() {
           })}
         </nav>
 
-        {/* Bottom Account / Offline Footer */}
+        {/* Bottom Account / Workspace Logout Footer */}
         <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
           {!store.isCloudMode ? (
             <button
@@ -216,21 +244,31 @@ function CommerceApp() {
               {store.hasPendingWrites ? ' · جارٍ المزامنة...' : ''}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={handleLogoutWorkspace}
+            className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>خروج من {ROLE_META[activeRole].shortLabel}</span>
+          </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Compact Top Bar (<= 56px) */}
-        <header className="sticky top-0 z-30 h-[56px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-4 no-print">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-30 h-[56px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-4 lg:px-6 flex items-center justify-between gap-2 no-print">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <img src="/icon.svg" alt="ميزان التجارة" className="w-7 h-7 rounded-lg lg:hidden shrink-0" />
-            <span className="font-display font-bold text-base text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+            <ActiveRoleIcon className="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0 hidden sm:block" />
+            <span className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white whitespace-nowrap shrink-0">
               {ROLE_META[activeRole].shortLabel}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             {isDualCurrency(baseCurrency) && (
               <div className="flex items-center gap-1 shrink-0">
                 <div className="flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
@@ -304,33 +342,18 @@ function CommerceApp() {
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+            <button
+              type="button"
+              onClick={handleLogoutWorkspace}
+              className="min-w-[40px] min-h-[40px] px-2 rounded-xl flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
+              aria-label="تسجيل الخروج من البرنامج"
+              title="تسجيل الخروج من البرنامج وتبديل الواجهة"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className="hidden md:inline text-xs font-semibold whitespace-nowrap">خروج</span>
+            </button>
           </div>
         </header>
-
-        {/* Mobile Program Switcher (Non-sticky to preserve 15% mobile sticky cap!) */}
-        <div className="lg:hidden px-4 pt-3 no-print">
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
-            {(['shop', 'rep', 'distributor'] as RoleType[]).map((role) => {
-              const Icon = ROLE_ICONS[role];
-              const active = activeRole === role;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => setActiveRole(role)}
-                  className={`flex items-center justify-center gap-1.5 min-h-[40px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[#0F766E] text-white'
-                      : 'text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{ROLE_META[role].shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         {/* Sync Error Alert */}
         {store.syncError && (
@@ -447,13 +470,12 @@ function CommerceApp() {
               iqdPerUsd={iqdPerUsd}
               transactions={roleTransactions}
               obligations={roleObligations}
-              allTransactions={store.transactions}
-              allObligations={store.obligations}
             />
           )}
 
           {activeTab === 'settings' && (
             <SettingsView
+              activeRole={activeRole}
               profile={store.profile}
               displayCurrency={displayCurrency}
               iqdPerUsd={iqdPerUsd}
@@ -462,6 +484,7 @@ function CommerceApp() {
               authLoading={store.authLoading}
               darkMode={darkMode}
               onToggleDark={() => setDarkMode((v) => !v)}
+              onExitWorkspace={handleLogoutWorkspace}
               onChangeDisplayCurrency={setDisplayCurrency}
               onChangeRate={handleChangeRate}
               onOpenCurrencyModal={() => setShowCurrencyModal(true)}

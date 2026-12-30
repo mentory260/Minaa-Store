@@ -5,6 +5,7 @@ import { EXCHANGE_RATE_PRESETS, formatMoney, sanitizeRate } from '../lib/format'
 import { CURRENCIES, DualCurrency, ROLE_META, RoleType, UserProfile } from '../types';
 
 interface Props {
+  activeRole: RoleType;
   profile: UserProfile;
   displayCurrency: DualCurrency;
   iqdPerUsd: number;
@@ -13,6 +14,7 @@ interface Props {
   authLoading: boolean;
   darkMode: boolean;
   onToggleDark: () => void;
+  onExitWorkspace: () => void;
   onChangeDisplayCurrency: (curr: DualCurrency) => void;
   onChangeRate: (nextIqdPerUsd: number) => void;
   onOpenCurrencyModal: () => void;
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export const SettingsView: React.FC<Props> = ({
+  activeRole,
   profile,
   displayCurrency,
   iqdPerUsd,
@@ -34,6 +37,7 @@ export const SettingsView: React.FC<Props> = ({
   authLoading,
   darkMode,
   onToggleDark,
+  onExitWorkspace,
   onChangeDisplayCurrency,
   onChangeRate,
   onOpenCurrencyModal,
@@ -46,7 +50,6 @@ export const SettingsView: React.FC<Props> = ({
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [phone, setPhone] = useState(profile.phone);
   const [currency, setCurrency] = useState(profile.currency);
-  const [defaultRole, setDefaultRole] = useState<RoleType>(profile.defaultRole);
   const [ratePer100, setRatePer100] = useState(String(Math.round(sanitizeRate(iqdPerUsd) * 100)));
   const [saved, setSaved] = useState(false);
 
@@ -54,8 +57,7 @@ export const SettingsView: React.FC<Props> = ({
     setDisplayName(profile.displayName);
     setPhone(profile.phone);
     setCurrency(profile.currency);
-    setDefaultRole(profile.defaultRole);
-  }, [profile.displayName, profile.phone, profile.currency, profile.defaultRole]);
+  }, [profile.displayName, profile.phone, profile.currency]);
 
   useEffect(() => {
     setRatePer100(String(Math.round(sanitizeRate(iqdPerUsd) * 100)));
@@ -69,7 +71,7 @@ export const SettingsView: React.FC<Props> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onUpdateProfile({ displayName, phone, currency, defaultRole });
+    await onUpdateProfile({ displayName, phone, currency, defaultRole: activeRole });
     if (currency === 'د.ع' || currency === '$') {
       onChangeDisplayCurrency(currency);
     }
@@ -285,19 +287,21 @@ export const SettingsView: React.FC<Props> = ({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              البرنامج الافتراضي عند فتح التطبيق
+              الواجهة الحالية المفتوحة
             </label>
-            <select
-              value={defaultRole}
-              onChange={(e) => setDefaultRole(e.target.value as RoleType)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-            >
-              {(['shop', 'rep', 'distributor'] as RoleType[]).map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_META[r].label}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between gap-2 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                {ROLE_META[activeRole].label}
+              </span>
+              <button
+                type="button"
+                onClick={onExitWorkspace}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>خروج وتبديل</span>
+              </button>
+            </div>
           </div>
         </div>
 
